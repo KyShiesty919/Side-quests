@@ -465,7 +465,7 @@ function render() {
   $("hearts").textContent = h; $("rank").textContent = rankFor(h);
   const todo = missions.filter((m) => m.to_id === session.user.id && (m.status === "open" || m.status === "active")).length;
   $("logCount").textContent = todo ? "· " + todo : "";
-  $("hint").textContent = "Long-press the map to drop a mission for " + (partner?.display_name || "your partner");
+  $("hint").textContent = "Long-press the map to add a mission";
   drawPins(); drawCard();
   if (!$("sLog").hidden) renderLog();
   if (isIOS && !standalone() && !$("banner").dataset.kind) {
