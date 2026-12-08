@@ -65,8 +65,8 @@ textarea{min-height:80px;resize:vertical}
 .me-dot{width:18px;height:18px;border-radius:50%;background:#2f7bff;border:3px solid #fff;box-shadow:0 0 0 6px #2f7bff33}
 .leaflet-div-icon{background:none;border:0}
 
-.sheet{position:fixed;inset:0;z-index:900;background:#0a0c1c99;display:flex;align-items:flex-end;justify-content:center}
-.sbody{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(var(--sb) + 24px);border-top:4px solid var(--pink)}
+.sheet{position:fixed;inset:0;z-index:900;background:#0a0c1c99;display:flex;align-items:flex-end;justify-content:center;padding-top:calc(var(--st) + 12px)}
+.sbody{background:var(--bg);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(var(--sb) + 24px);border-top:4px solid var(--pink)}
 .shead{display:flex;align-items:center;justify-content:space-between}
 .x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);font-size:18px}
 .presets{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scroll-snap-type:x proximity}
@@ -101,3 +101,7 @@ textarea{min-height:80px;resize:vertical}
 .results button{display:block;width:100%;text-align:left;margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:14px}
 .pinat{margin:8px 0 0;font-size:13px;color:var(--mute)}.pinat:empty{display:none}.pinat b{color:var(--hot)}
 .results .ls{display:block}
+
+.card.full .note{display:block;-webkit-line-clamp:unset;max-height:40vh;overflow:auto}
+.card.full .place{white-space:normal}
+.more{background:none;border:0;padding:4px 0 0;color:var(--pink);font-weight:800;font-size:13px}

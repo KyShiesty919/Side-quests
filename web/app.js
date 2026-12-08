@@ -21,6 +21,7 @@ const fmt = (t) => (t ? new Date(t).toLocaleDateString(undefined, { month: "shor
 
 let session = null, me = null, partner = null, missions = [], channel = null;
 let map = null, markers = new Map(), meMarker = null, here = null, centered = false, selId = null;
+let fullId = null; // mission whose full text is showing
 let logTab = "todo", newAt = null, nCat = "heart", nRew = 2;
 
 // ---------- small UI helpers ----------
@@ -189,19 +190,28 @@ function drawCard() {
   if (!mine && m.status === "active") acts.push(["done", "Mission complete"], ["drop", "Drop it", "ghost"]);
   if (mine && m.status === "open") acts.push(["cancel", "Cancel mission", "ghost"]);
   $("card").innerHTML =
-    '<div class="card">' +
+    '<div class="card' + (fullId === m.id ? " full" : "") + '">' +
     (m.status === "active" ? '<span class="tag">IN PROGRESS</span>' : fresh ? '<span class="tag">NEW QUEST</span>' : "") +
     '<div class="mh"><div class="badge">' + esc((giver[0] || "?").toUpperCase()) + '</div><div class="mt">' + (CATS[m.category] || "💗") + " " + esc(m.title) + "</div><button class=\"cx\" data-a=\"close\" aria-label=\"Close\">✕</button></div>" +
     '<p class="ap"><b>+' + "♥".repeat(m.reward) + "</b> " + (mine ? "Sent to " + esc(partner?.display_name || "your partner") : esc(giver) + " will appreciate this") + "</p>" +
-    (m.note ? '<p class="note">' + esc(m.note) + "</p>" : "") +
+    (m.note ? '<p class="note">' + esc(m.note) + '</p><button class="more" data-a="more" hidden></button>' : "") +
     (m.place ? '<div class="place">📍 ' + esc(m.place) + "</div>" : "") +
     '<div class="acts">' + acts.map((a) => '<button class="btn ' + (a[2] || "") + '" data-a="' + a[0] + '">' + a[1] + "</button>").join("") + "</div></div>";
+  const note = $("card").querySelector(".note"), more = $("card").querySelector(".more");
+  const place = $("card").querySelector(".place");
+  const cut = (el) => el && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+  if (more && (fullId === m.id || cut(note) || cut(place))) {
+    more.hidden = false;
+    more.textContent = fullId === m.id ? "Show less" : "Read more";
+  }
 }
 $("card").addEventListener("click", async (e) => {
+  if (e.target.closest(".note, .place") && selId) { fullId = fullId === selId ? null : selId; return render(); }
   const b = e.target.closest("[data-a]"); if (!b) return;
   const m = missions.find((x) => x.id === selId); if (!m) return;
   const a = b.dataset.a;
-  if (a === "close") { selId = null; return render(); }
+  if (a === "close") { selId = null; fullId = null; return render(); }
+  if (a === "more") { fullId = fullId === m.id ? null : m.id; return render(); }
   b.disabled = true;
   if (a === "accept") await setStatus(m, "active");
   if (a === "pass") { await setStatus(m, "declined"); selId = null; }
