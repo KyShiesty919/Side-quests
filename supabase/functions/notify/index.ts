@@ -1,11 +1,16 @@
 // Sends a push notification to the other person on a mission.
 // Called by the app after it sends, accepts or completes a mission:
 //   supabase.functions.invoke('notify', { body: { mission_id } })
+// Written without template literals so it survives copy/paste into the Supabase editor.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+function json(b: unknown, status = 200) {
+  return new Response(JSON.stringify(b), { status: status, headers: { "Content-Type": "application/json" } });
+}
 
 Deno.serve(async (req) => {
   try {
@@ -15,8 +20,9 @@ Deno.serve(async (req) => {
     const { data: { user } } = await asUser.auth.getUser();
     if (!user) return json({ error: "unauthorized" }, 401);
 
-    const { mission_id } = await req.json();
-    const { data: m } = await asUser.from("missions").select("*").eq("id", mission_id).single();
+    const body = await req.json();
+    const missionId = body.mission_id;
+    const { data: m } = await asUser.from("missions").select("*").eq("id", missionId).single();
     if (!m) return json({ error: "not found" }, 404);
 
     const admin = createClient(url, serviceKey);
@@ -29,22 +35,26 @@ Deno.serve(async (req) => {
 
     const name = me?.display_name ?? "Your partner";
     const hearts = "♥".repeat(m.reward);
-    const msg =
-      m.status === "open" ? { title: `New mission from ${name}`, body: `${m.title} · +${hearts}` } :
-      m.status === "active" ? { title: `${name} accepted a mission`, body: m.title } :
-      m.status === "done" ? { title: "Mission passed", body: `${name} finished “${m.title}”` } :
-      { title: `${name} passed on a mission`, body: m.title };
+
+    let title = name + " passed on a mission";
+    let text = m.title;
+    if (m.status === "open") {
+      title = "New mission from " + name;
+      text = m.title + " · +" + hearts;
+    } else if (m.status === "active") {
+      title = name + " accepted a mission";
+    } else if (m.status === "done") {
+      title = "Mission passed";
+      text = name + " finished: " + m.title;
+    }
 
     const r = await fetch("https://exp.host/--/api/v2/push/send", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ to: other.push_token, sound: "default", ...msg, data: { mission_id } }),
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ to: other.push_token, sound: "default", title: title, body: text, data: { mission_id: missionId } }),
     });
     return json({ sent: r.ok });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }
 });
-
-const json = (b: unknown, status = 200) =>
-  new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
