@@ -2,8 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import { AppState } from "react-native";
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
+// Public by design: the database's row-level security rules are what protect the data.
+// A .env file (see .env.example) overrides these.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL || "https://ficuywzpvzttgekafrcg.supabase.co";
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_XNZDOUdsLQC6C_Rd1u0NxQ_kVlep0VA";
 
 export const supabase = createClient(url, anonKey, {
   auth: {
