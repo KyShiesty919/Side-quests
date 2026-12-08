@@ -4,6 +4,17 @@ Send your person on real-life missions. One partner long-presses a real map to d
 
 **Stack:** Expo (SDK 58) + Expo Router + react-native-maps (Apple Maps on iOS, Google Maps on Android) + expo-location + expo-notifications, with Supabase for accounts, database, realtime and two edge functions.
 
+## Two ways to run it
+- **Web app (`web/`)**: free. Hosted on Vercel and added to the iPhone home screen. Live map (OpenStreetMap), GPS, pairing, missions and web push. No App Store needed.
+- **Native app (`src/`)**: Expo / React Native, for an App Store release later. Same backend.
+
+### Web app setup
+1. Supabase SQL editor: run `supabase/migrations/0002_web_push.sql` (after 0001).
+2. Redeploy `notify` and `delete-account` with the current code (they now accept calls from the browser).
+3. Vercel → Add New → Project → import this repo → **Root Directory: `web`**, Framework Preset: Other → Deploy.
+4. On each iPhone: open the Vercel link in Safari → Share → Add to Home Screen → open it from the icon.
+5. Notifications (optional): run `npx web-push generate-vapid-keys`, put the public key in `VAPID_PUBLIC` in `web/app.js`, and add both as Supabase Edge Function secrets `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Never commit the private key.
+
 ## How it works
 - **Accounts:** email + password (Supabase Auth). Every user gets a 6-character invite code.
 - **Pairing:** either person enters the other's code. Pairs are 1:1; codes rotate after use. Unpair or unpair-and-block from Settings.
