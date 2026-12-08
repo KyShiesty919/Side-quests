@@ -99,7 +99,7 @@ async function setStatus(m, status) {
   const { data, error } = await sb.from("missions").update({ status }).eq("id", m.id).select().single();
   if (error) return toast(error.message);
   missions = missions.map((x) => (x.id === m.id ? data : x));
-  notify(m.id);
+  if (status !== "open") notify(m.id); // "Drop it" would read as a new mission, so stay quiet
   if (status === "done") celebrate(data);
   render();
 }
