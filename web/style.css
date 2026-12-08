@@ -44,19 +44,20 @@ textarea{min-height:80px;resize:vertical}
 .bottom{position:absolute;left:12px;right:12px;bottom:calc(var(--sb) + 14px);z-index:500;max-width:480px;pointer-events:none}
 .bottom>*{pointer-events:auto}
 .hintrow{display:flex;gap:8px;align-items:flex-end}
-.hint{flex:1;margin:0;background:#23263ae6;color:var(--white);padding:12px;border-radius:12px;font-size:14px}
-.fab{flex:none;width:56px;height:56px;border-radius:50%;border:0;background:var(--hud);color:var(--white);font-size:24px;font-weight:900;box-shadow:0 6px 16px #0004}
+.hint{flex:1;margin:0;background:#23263ae6;color:var(--white);padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.3}
+.fab{flex:none;width:50px;height:50px;border-radius:50%;border:0;background:var(--hud);color:var(--white);font-size:24px;font-weight:900;box-shadow:0 6px 16px #0004}
 .pinkfab{background:var(--pink);color:var(--hud);font-size:32px}
 
-.card{position:relative;background:var(--hud);color:var(--white);border-top:3px solid var(--pink);border-radius:4px 4px 12px 12px;padding:16px;box-shadow:0 12px 30px #0008;margin-bottom:10px}
+.card{position:relative;background:var(--hud);color:var(--white);border-top:3px solid var(--pink);border-radius:4px 4px 12px 12px;padding:12px 14px;box-shadow:0 12px 30px #0008;margin-bottom:10px}
 .tag{position:absolute;right:12px;top:-11px;background:var(--pink);color:var(--hud);font-weight:900;font-size:11px;padding:2px 8px;border-radius:3px}
 .mh{display:flex;align-items:center;gap:12px}
-.badge{flex:none;width:34px;height:34px;border-radius:3px;background:var(--pink);color:var(--hud);display:grid;place-items:center;font-weight:900;font-size:19px}
-.mt{font-weight:900;font-size:20px;line-height:1.15;text-transform:uppercase;letter-spacing:.02em}
-.ap{margin:8px 0 2px;color:#c9cde3;font-size:14px}.ap b{color:var(--pink)}
-.note{margin:4px 0 0}
-.place{margin-top:8px;padding-top:8px;border-top:1px solid #ffffff2a;font-size:13px;color:#aeb3cf}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.acts .btn{width:auto;flex:1 1 auto;margin:0}
+.badge{flex:none;width:28px;height:28px;border-radius:3px;background:var(--pink);color:var(--hud);display:grid;place-items:center;font-weight:900;font-size:16px}
+.mt{flex:1;font-weight:900;font-size:16px;line-height:1.15;text-transform:uppercase;letter-spacing:.02em}
+.ap{margin:6px 0 0;color:#c9cde3;font-size:13px}.ap b{color:var(--pink)}
+.note{margin:4px 0 0;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.place{margin-top:6px;padding-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid #ffffff2a;font-size:13px;color:#aeb3cf}
+.acts{display:flex;gap:8px;margin-top:10px}.acts .btn{width:auto;flex:1 1 0;margin:0;min-height:40px;font-size:13px;padding:0 10px}
+.cx{flex:none;width:32px;height:32px;margin:-4px -6px 0 0;border:0;border-radius:50%;background:#ffffff14;color:#c9cde3;font-size:14px}
 
 .pin{width:42px;height:42px;border-radius:50%;background:var(--hud);border:3px solid var(--pink);display:grid;place-items:center;font-size:18px;position:relative;box-shadow:0 4px 10px #0005;transition:transform .15s}
 .pin.mine{background:#4a4f70}.pin.sel{border-color:var(--hot);transform:scale(1.2)}
@@ -94,3 +95,9 @@ textarea{min-height:80px;resize:vertical}
 .win p{font-size:18px;margin-top:14px}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 90px);z-index:1200;background:var(--hud);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;box-shadow:0 6px 16px #0005;max-width:90vw}
+
+.findrow{display:flex;gap:8px;align-items:stretch;margin-top:6px}.findrow input{margin-top:0;flex:1}
+.findbtn{flex:none;min-width:70px;border:0;border-radius:12px;background:var(--hud);color:#fff;font-weight:800}
+.results button{display:block;width:100%;text-align:left;margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:14px}
+.pinat{margin:8px 0 0;font-size:13px;color:var(--mute)}.pinat:empty{display:none}.pinat b{color:var(--hot)}
+.results .ls{display:block}

@@ -4,7 +4,6 @@ const { createClient } = window.supabase; // bundled in /vendor
 // Public by design: the database's row-level security rules protect the data.
 const SUPABASE_URL = "https://ficuywzpvzttgekafrcg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_XNZDOUdsLQC6C_Rd1u0NxQ_kVlep0VA";
-const VAPID_PUBLIC = "BFo0neQkzpW2aJd-MLNMnEc_WE8uRxz3LiVGHkLSydVjly2bbCExY5FbHDRRpIl3Nzt2fw24-07jHglSqOyWPKw";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -189,11 +188,10 @@ function drawCard() {
   if (!mine && m.status === "open") acts.push(["accept", "Accept"], ["pass", "Pass", "ghost"]);
   if (!mine && m.status === "active") acts.push(["done", "Mission complete"], ["drop", "Drop it", "ghost"]);
   if (mine && m.status === "open") acts.push(["cancel", "Cancel mission", "ghost"]);
-  acts.push(["close", "Close", "ghost"]);
   $("card").innerHTML =
     '<div class="card">' +
     (m.status === "active" ? '<span class="tag">IN PROGRESS</span>' : fresh ? '<span class="tag">NEW QUEST</span>' : "") +
-    '<div class="mh"><div class="badge">' + esc((giver[0] || "?").toUpperCase()) + '</div><div class="mt">' + (CATS[m.category] || "💗") + " " + esc(m.title) + "</div></div>" +
+    '<div class="mh"><div class="badge">' + esc((giver[0] || "?").toUpperCase()) + '</div><div class="mt">' + (CATS[m.category] || "💗") + " " + esc(m.title) + "</div><button class=\"cx\" data-a=\"close\" aria-label=\"Close\">✕</button></div>" +
     '<p class="ap"><b>+' + "♥".repeat(m.reward) + "</b> " + (mine ? "Sent to " + esc(partner?.display_name || "your partner") : esc(giver) + " will appreciate this") + "</p>" +
     (m.note ? '<p class="note">' + esc(m.note) + "</p>" : "") +
     (m.place ? '<div class="place">📍 ' + esc(m.place) + "</div>" : "") +
@@ -235,30 +233,77 @@ $("presets").onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) 
 $("cats").onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { nCat = b.dataset.c; drawComposer(); } };
 $("rew").onclick = (e) => { const b = e.target.closest("[data-r]"); if (b) { nRew = +b.dataset.r; drawComposer(); } };
 
+let placeOk = true; // true when nPlace matches the pin's coordinates
+const shortAddr = (d) => {
+  const a = d.address || {};
+  const street = [a.house_number, a.road].filter(Boolean).join(" ");
+  const town = a.city || a.town || a.village || a.suburb || "";
+  const nm = d.name && d.name !== street ? d.name : "";
+  return [nm, street, town].filter(Boolean).join(", ") || d.display_name || "";
+};
+function setPin(lat, lng, label) {
+  newAt = { lat, lng }; placeOk = true;
+  if (label != null) $("nPlace").value = label;
+  $("nPinAt").innerHTML = "📍 Pin goes to: <b>" + esc($("nPlace").value || "the spot you picked") + "</b>";
+}
+async function searchPlaces(q, limit) {
+  const c = here || newAt || map.getCenter();
+  const lat = c.lat, lng = c.lng;
+  const vb = [lng - 0.4, lat + 0.4, lng + 0.4, lat - 0.4].join(",");
+  const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=" + limit + "&viewbox=" + vb + "&q=" + encodeURIComponent(q),
+    { headers: { "Accept-Language": navigator.language || "en" } });
+  return r.ok ? r.json() : [];
+}
 function openNew(lat, lng) {
-  newAt = { lat, lng };
-  $("fNew").reset(); nCat = "heart"; nRew = 2; $("nErr").textContent = "";
+  $("fNew").reset(); nCat = "heart"; nRew = 2; $("nErr").textContent = ""; $("nResults").innerHTML = "";
   $("nFor").textContent = "For " + (partner?.display_name || "your partner");
+  setPin(lat, lng, "");
   drawComposer(); openSheet("sNew");
-  // Fill a readable place name for the pin (OpenStreetMap Nominatim).
-  fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=" + lat + "&lon=" + lng, { headers: { "Accept-Language": navigator.language || "en" } })
+  // Suggest a readable name for the spot that was pressed.
+  fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=" + lat + "&lon=" + lng, { headers: { "Accept-Language": navigator.language || "en" } })
     .then((r) => r.json()).then((d) => {
-      const a = d.address || {};
-      const street = [a.house_number, a.road].filter(Boolean).join(" ");
-      const label = d.name && street ? d.name + ", " + street : d.name || street || a.neighbourhood || a.city || "";
-      if (label && !$("nPlace").value) $("nPlace").value = label;
+      if (!$("nPlace").value && newAt.lat === lat && newAt.lng === lng) setPin(lat, lng, shortAddr(d));
     }).catch(() => {});
 }
+$("nPlace").addEventListener("input", () => {
+  placeOk = false; $("nResults").innerHTML = "";
+  $("nPinAt").textContent = $("nPlace").value.trim() ? "Tap Find to put the pin at this address." : "";
+});
+$("nFind").onclick = async () => {
+  const q = $("nPlace").value.trim(); if (!q) return;
+  $("nFind").disabled = true; $("nResults").innerHTML = '<p class="pinat">Searching…</p>';
+  try {
+    const list = await searchPlaces(q, 5);
+    $("nResults").innerHTML = list.length
+      ? list.map((d, i) => '<button type="button" data-i="' + i + '">' + esc(shortAddr(d)) + '<br><span class="ls">' + esc(d.display_name) + "</span></button>").join("")
+      : '<p class="pinat">No matches. Try adding the city, like "1413 Long St, Burlington".</p>';
+    $("nResults").onclick = (e) => {
+      const b = e.target.closest("[data-i]"); if (!b) return;
+      const d = list[b.dataset.i];
+      setPin(+d.lat, +d.lon, shortAddr(d)); $("nResults").innerHTML = "";
+    };
+  } catch { $("nResults").innerHTML = '<p class="pinat">Search failed. Check your connection.</p>'; }
+  $("nFind").disabled = false;
+};
 $("fNew").addEventListener("submit", async (e) => {
   e.preventDefault();
   const title = $("nTitle").value.trim();
   if (!title) return ($("nErr").textContent = "Give the mission a name.");
   $("nGo").disabled = true;
+  const typed = $("nPlace").value.trim();
+  if (typed && !placeOk) {
+    try {
+      const [d] = await searchPlaces(typed, 1);
+      if (!d) { $("nGo").disabled = false; return ($("nErr").textContent = "Couldn't find that address. Tap Find to pick a match, or add the city."); }
+      setPin(+d.lat, +d.lon, typed);
+    } catch { $("nGo").disabled = false; return ($("nErr").textContent = "Couldn't look up that address. Check your connection."); }
+  }
   const row = { from_id: session.user.id, to_id: me.partner_id, title, note: $("nNote").value.trim() || null, place: $("nPlace").value.trim() || null, category: nCat, reward: nRew, lat: newAt.lat, lng: newAt.lng };
   const { data, error } = await sb.from("missions").insert(row).select().single();
   $("nGo").disabled = false;
   if (error) return ($("nErr").textContent = error.message);
-  missions = [data, ...missions]; notify(data.id); closeSheets(); selId = data.id;
+  missions = [data, ...missions]; notify(data.id); closeSheets(); selId = null;
+  map.setView([data.lat, data.lng], Math.max(map.getZoom(), 15));
   toast("Mission sent to " + (partner?.display_name || "your partner")); render();
 });
 
@@ -327,26 +372,44 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").the
 
 function pushStatus() {
   const btn = $("pushBtn"), st = $("pushState");
-  btn.hidden = false;
+  btn.hidden = false; $("pushTest").hidden = true;
   if (isIOS && !standalone()) { st.textContent = "On iPhone, notifications only work from the home-screen app: tap Share → Add to Home Screen, then open Side Quests from that icon."; btn.hidden = true; return; }
   if (!("Notification" in window) || !("PushManager" in window)) { st.textContent = "This browser doesn't support notifications."; btn.hidden = true; return; }
   if (Notification.permission === "denied") { st.textContent = "Notifications are blocked. Turn them on in your phone's settings for Side Quests."; btn.hidden = true; return; }
-  if (Notification.permission === "granted" && me?.web_push) { st.textContent = "On for this device."; btn.textContent = "Re-register this device"; return; }
+  if (Notification.permission === "granted" && me?.web_push) { st.textContent = "On for this device."; btn.textContent = "Re-register this device"; $("pushTest").hidden = false; return; }
   st.textContent = "Get a ping when " + (partner?.display_name || "your partner") + " sends, accepts or finishes a mission.";
   btn.textContent = "Turn on notifications";
 }
 const b64ToBytes = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); const s = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+async function serverKey() {
+  const { data, error } = await sb.functions.invoke("notify", { body: { get_key: true } });
+  if (error || !data?.publicKey) throw new Error("server isn't set up for notifications yet (update the notify function)");
+  return data.publicKey;
+}
+const sameKey = (sub, key) => {
+  try {
+    const a = new Uint8Array(sub.options.applicationServerKey), b = b64ToBytes(key);
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+  } catch { return false; }
+};
 $("pushBtn").onclick = async () => {
   try {
-    const perm = await Notification.requestPermission();
+    const perm = await Notification.requestPermission(); // must come first, straight from the tap
     if (perm !== "granted") return pushStatus();
+    const key = await serverKey();
     const reg = swReg || (await navigator.serviceWorker.ready);
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+    if (sub && !sameKey(sub, key)) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
     const { error } = await sb.from("profiles").update({ web_push: sub.toJSON() }).eq("id", me.id);
     if (error) throw error;
     me.web_push = sub.toJSON(); toast("Notifications on"); pushStatus();
   } catch (e) { toast("Couldn't turn on notifications: " + (e.message || e)); }
+};
+$("pushTest").onclick = async () => {
+  const { data, error } = await sb.functions.invoke("notify", { body: { test: true } });
+  if (error) return toast("Test failed: " + error.message);
+  toast(data?.web ? "Sent. It should pop up in a few seconds." : "Server couldn't deliver it: " + (data?.reason || "unknown"));
 };
 
 // ---------- render ----------

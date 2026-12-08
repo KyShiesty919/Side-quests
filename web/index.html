@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="/icon-192.png">
 <link rel="stylesheet" href="/vendor/leaflet.css">
-<link rel="stylesheet" href="/style.css?v=2">
+<link rel="stylesheet" href="/style.css?v=3">
 </head>
 <body>
 <div id="boot" class="boot"><div class="logo">♥</div></div>
@@ -83,7 +83,10 @@
   <div class="presets" id="presets"></div>
   <label>Mission<input id="nTitle" maxlength="60" placeholder="Bring me coffee"></label>
   <label>Briefing<textarea id="nNote" maxlength="200" placeholder="Iced americano please. I'm so sleepy"></textarea></label>
-  <label>Location<input id="nPlace" maxlength="120" placeholder="Where exactly?"></label>
+  <label for="nPlace">Location</label>
+  <div class="findrow"><input id="nPlace" maxlength="120" placeholder="Address or place name" autocomplete="off"><button type="button" class="findbtn" id="nFind">Find</button></div>
+  <div id="nResults" class="results"></div>
+  <p class="pinat" id="nPinAt"></p>
   <span class="lbl">Icon</span><div class="cats" id="cats"></div>
   <span class="lbl">Reward</span><div class="hearts" id="rew"></div>
   <p class="err" id="nErr"></p>
@@ -102,6 +105,7 @@
   <span class="lbl">Notifications</span>
   <p class="muted small" id="pushState"></p>
   <button class="btn" id="pushBtn">Turn on notifications</button>
+  <button class="btn ghost" id="pushTest" hidden>Send me a test</button>
   <form id="fName"><label>Your name<input id="sName" maxlength="30"></label><button class="btn ghost">Save name</button></form>
   <span class="lbl">Partner</span>
   <button class="btn ghost" id="unpair">Unpair</button>
@@ -122,6 +126,6 @@
 
 <script src="/vendor/leaflet.js"></script>
 <script src="/vendor/supabase.js"></script>
-<script type="module" src="/app.js?v=2"></script>
+<script type="module" src="/app.js?v=3"></script>
 </body>
 </html>
