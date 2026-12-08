@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Side Quests</title>
+<meta name="theme-color" content="#23263A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Side Quests">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/vendor/leaflet.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="boot" class="boot"><div class="logo">♥</div></div>
+
+<!-- sign in -->
+<section id="vAuth" class="page dark" hidden>
+  <div class="wrap">
+    <div class="brand"><span class="logo">♥</span><h1>SIDE QUESTS</h1></div>
+    <p class="lead">Send your person on real-life missions. Drop a pin, set the reward, watch the hearts roll in.</p>
+    <form id="fAuth" class="panel">
+      <label id="lName">Your name<input id="aName" maxlength="30" autocomplete="nickname" placeholder="Kyle"></label>
+      <label>Email<input id="aEmail" type="email" autocomplete="email" required></label>
+      <label>Password<input id="aPw" type="password" minlength="8" autocomplete="new-password" required></label>
+      <p class="err" id="aErr"></p>
+      <button class="btn" id="aGo">Create account</button>
+      <button type="button" class="link" id="aSwitch">Already have an account? Sign in</button>
+    </form>
+  </div>
+</section>
+
+<!-- pairing -->
+<section id="vPair" class="page" hidden>
+  <div class="wrap">
+    <h2 class="h">Find your player 2</h2>
+    <p class="muted">Missions go to one person. Share your code with them, or enter theirs. Either one works.</p>
+    <div class="codebox">
+      <span>YOUR CODE</span>
+      <button class="code" id="myCode" title="Copy">······</button>
+      <small id="copied">Tap to copy</small>
+      <button class="btn" id="shareCode">Share code</button>
+    </div>
+    <form id="fPair">
+      <label>Got their code?<input id="pCode" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="ABC123"></label>
+      <p class="err" id="pErr"></p>
+      <button class="btn">Pair up</button>
+    </form>
+    <p class="muted small">Waiting on them? This screen moves on by itself once they enter your code.</p>
+    <button class="link" data-signout>Sign out</button>
+  </div>
+</section>
+
+<!-- main map -->
+<section id="vMain" hidden>
+  <div id="map"></div>
+  <div class="topbar">
+    <div class="chip"><b class="pk">♥</b> <span id="hearts">0</span></div>
+    <div class="chip" id="rank">Rookie</div>
+    <span class="grow"></span>
+    <button class="chip btnchip" id="openLog">Quest log <span id="logCount"></span></button>
+    <button class="chip btnchip" id="openSet" aria-label="Settings">⚙</button>
+  </div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="bottom">
+    <div id="card"></div>
+    <div class="hintrow" id="hintrow">
+      <p class="hint" id="hint">Long-press the map to drop a mission</p>
+      <button class="fab" id="locBtn" aria-label="Center on me">◎</button>
+      <button class="fab pinkfab" id="addHere" aria-label="New mission at my location">+</button>
+    </div>
+  </div>
+</section>
+
+<!-- sheets -->
+<div class="sheet" id="sNew" hidden><form class="sbody" id="fNew">
+  <h2 class="h">New mission</h2>
+  <p class="muted" id="nFor"></p>
+  <div class="presets" id="presets"></div>
+  <label>Mission<input id="nTitle" maxlength="60" placeholder="Bring me coffee"></label>
+  <label>Briefing<textarea id="nNote" maxlength="200" placeholder="Iced americano please. I'm so sleepy"></textarea></label>
+  <label>Location<input id="nPlace" maxlength="120" placeholder="Where exactly?"></label>
+  <span class="lbl">Icon</span><div class="cats" id="cats"></div>
+  <span class="lbl">Reward</span><div class="hearts" id="rew"></div>
+  <p class="err" id="nErr"></p>
+  <div class="row2"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" id="nGo">Send mission</button></div>
+</form></div>
+
+<div class="sheet" id="sLog" hidden><div class="sbody">
+  <div class="shead"><h2 class="h">Quest log</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="rows"></div>
+</div></div>
+
+<div class="sheet" id="sSet" hidden><div class="sbody">
+  <div class="shead"><h2 class="h">Settings</h2><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="me" id="meBox"></div>
+  <span class="lbl">Notifications</span>
+  <p class="muted small" id="pushState"></p>
+  <button class="btn" id="pushBtn">Turn on notifications</button>
+  <form id="fName"><label>Your name<input id="sName" maxlength="30"></label><button class="btn ghost">Save name</button></form>
+  <span class="lbl">Partner</span>
+  <button class="btn ghost" id="unpair">Unpair</button>
+  <button class="btn ghost" id="unblock">Unpair and block</button>
+  <span class="lbl">Account</span>
+  <button class="btn ghost" data-signout>Sign out</button>
+  <button class="btn danger" id="delAcct">Delete account</button>
+  <details class="privacy"><summary>Privacy</summary>
+    <p>Side Quests stores your email, display name, who you're paired with, and the missions you send and receive, including the spot you pin each one to.</p>
+    <p>Your live location stays in your browser to center the map. It is never uploaded. Only the spot you choose for a mission is saved, and only you and your partner can see it.</p>
+    <p>No ads, no tracking, nothing sold. Delete your account any time above. Place names come from OpenStreetMap's Nominatim service.</p>
+  </details>
+</div></div>
+
+<div class="confirm" id="dlg" hidden><div class="cbox"><h3 id="dTitle"></h3><p id="dText"></p><div class="row2"><button class="btn ghost" id="dNo">Cancel</button><button class="btn danger" id="dYes">OK</button></div></div></div>
+<div class="win" id="win" hidden><div><div class="big">MISSION<br>PASSED</div><p id="winTxt"></p></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="/vendor/leaflet.js"></script>
+<script src="/vendor/supabase.js"></script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
