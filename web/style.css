@@ -105,3 +105,11 @@ textarea{min-height:80px;resize:vertical}
 .card.full .note{display:block;-webkit-line-clamp:unset;max-height:40vh;overflow:auto}
 .card.full .place{white-space:normal}
 .more{background:none;border:0;padding:4px 0 0;color:var(--pink);font-weight:800;font-size:13px}
+
+.pin.stack{box-shadow:4px -4px 0 -1px var(--hud),4px -4px 0 1px var(--pink),0 4px 10px #0005}
+.pin i.cnt{background:#fff;color:var(--hud)}
+.back{background:none;border:0;padding:0 0 8px;color:var(--pink);font-weight:800;font-size:13px}
+.glist{margin-top:8px;max-height:38vh;overflow:auto}
+.gitem{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 4px;border:0;border-top:1px solid #ffffff1f;background:none;color:var(--white);min-height:48px}
+.gitem b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gitem small{color:#aeb3cf;font-size:12px}.gitem em{font-style:normal;color:var(--pink);font-weight:800;font-size:13px;white-space:nowrap}

@@ -139,7 +139,7 @@ function initMap() {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
   map.on("contextmenu", (e) => openNew(e.latlng.lat, e.latlng.lng)); // long-press on phones
-  map.on("click", () => { if (selId) { selId = null; render(); } });
+  map.on("click", () => { if (selId || selGroup) { selId = null; selGroup = null; fullId = null; render(); } });
   startLocation();
 }
 function startLocation() {
@@ -160,28 +160,60 @@ function banner(text, kind) { const b = $("banner"); b.textContent = text; b.dat
 $("locBtn").onclick = () => here ? map.setView([here.lat, here.lng], 16) : toast("Still finding you…");
 $("addHere").onclick = () => here ? openNew(here.lat, here.lng) : openNew(map.getCenter().lat, map.getCenter().lng);
 
+// Missions within ~30 m of each other share one pin.
+let groups = [], selGroup = null;
+function groupMissions(live) {
+  const out = [];
+  for (const m of live) {
+    const g = out.find((g) => Math.abs(g.lat - m.lat) < 0.0003 && Math.abs(g.lng - m.lng) < 0.0003 * 1.25);
+    if (g) g.items.push(m); else out.push({ key: m.id, lat: m.lat, lng: m.lng, items: [m] });
+  }
+  return out;
+}
 function drawPins() {
   const uid = session.user.id;
   const live = missions.filter((m) => m.status === "open" || m.status === "active");
-  const keep = new Set(live.map((m) => m.id));
-  for (const [id, mk] of markers) if (!keep.has(id)) { mk.remove(); markers.delete(id); }
-  for (const m of live) {
-    const cls = "pin" + (m.from_id === uid ? " mine" : "") + (m.id === selId ? " sel" : "");
-    const icon = L.divIcon({ className: "", html: '<div class="' + cls + '">' + (CATS[m.category] || "💗") + "<i>" + m.reward + "</i></div>", iconSize: [42, 42], iconAnchor: [21, 21] });
-    let mk = markers.get(m.id);
-    if (!mk) {
-      mk = L.marker([m.lat, m.lng], { icon }).addTo(map);
-      mk.on("click", (e) => { L.DomEvent.stop(e); selId = m.id; render(); });
-      markers.set(m.id, mk);
-    } else { mk.setIcon(icon); mk.setLatLng([m.lat, m.lng]); }
+  groups = groupMissions(live);
+  if (selGroup && !groups.some((g) => g.key === selGroup && g.items.length > 1)) selGroup = null;
+  for (const mk of markers.values()) mk.remove();
+  markers.clear();
+  for (const g of groups) {
+    const one = g.items.length === 1, m = g.items[0];
+    const sel = g.key === selGroup || g.items.some((x) => x.id === selId);
+    const mineAll = g.items.every((x) => x.from_id === uid);
+    const cls = "pin" + (mineAll ? " mine" : "") + (sel ? " sel" : "") + (one ? "" : " stack");
+    const badge = one ? "<i>" + m.reward + "</i>" : '<i class="cnt">' + g.items.length + "</i>";
+    const icon = L.divIcon({ className: "", html: '<div class="' + cls + '">' + (CATS[m.category] || "💗") + badge + "</div>", iconSize: [42, 42], iconAnchor: [21, 21] });
+    const mk = L.marker([g.lat, g.lng], { icon, zIndexOffset: sel ? 500 : 0 }).addTo(map);
+    mk.on("click", (e) => {
+      L.DomEvent.stop(e); fullId = null;
+      if (one) { selId = m.id; selGroup = null; } else { selGroup = g.key; selId = null; }
+      render();
+    });
+    markers.set(g.key, mk);
   }
+}
+
+function drawGroupList(g) {
+  const uid = session.user.id;
+  const place = g.items.find((x) => x.place)?.place;
+  $("card").innerHTML = '<div class="card"><div class="mh"><div class="mt">' + g.items.length + " missions here</div>" +
+    '<button class="cx" data-a="close" aria-label="Close">✕</button></div>' +
+    (place ? '<div class="place" style="border:0;margin:2px 0 0;padding:0">📍 ' + esc(place) + "</div>" : "") +
+    '<div class="glist">' + g.items.map((m) =>
+      '<button class="gitem" data-pick="' + esc(m.id) + '"><span>' + (CATS[m.category] || "💗") + "</span><span><b>" + esc(m.title) + "</b><small>" +
+      (m.from_id === uid ? "for " + esc(partner?.display_name || "them") : "for you") + (m.status === "active" ? " · in progress" : "") +
+      '</small></span><em>+' + m.reward + " ♥</em></button>").join("") + "</div></div>";
 }
 
 // ---------- mission card ----------
 function drawCard() {
   const m = missions.find((x) => x.id === selId && (x.status === "open" || x.status === "active"));
-  $("hintrow").hidden = !!m;
+  const grp = !m && selGroup ? groups.find((g) => g.key === selGroup) : null;
+  $("hintrow").hidden = !!(m || grp);
+  if (grp) return drawGroupList(grp);
   if (!m) { $("card").innerHTML = ""; return; }
+  const inGroup = groups.find((g) => g.items.length > 1 && g.items.some((x) => x.id === m.id));
   const uid = session.user.id, mine = m.from_id === uid;
   const giver = mine ? me.display_name : (partner?.display_name || "Your partner");
   const fresh = m.status === "open" && Date.now() - new Date(m.created_at).getTime() < 864e5;
@@ -191,6 +223,7 @@ function drawCard() {
   if (mine && m.status === "open") acts.push(["cancel", "Cancel mission", "ghost"]);
   $("card").innerHTML =
     '<div class="card' + (fullId === m.id ? " full" : "") + '">' +
+    (inGroup ? '<button class="back" data-a="back">‹ All ' + inGroup.items.length + " missions here</button>" : "") +
     (m.status === "active" ? '<span class="tag">IN PROGRESS</span>' : fresh ? '<span class="tag">NEW QUEST</span>' : "") +
     '<div class="mh"><div class="badge">' + esc((giver[0] || "?").toUpperCase()) + '</div><div class="mt">' + (CATS[m.category] || "💗") + " " + esc(m.title) + "</div><button class=\"cx\" data-a=\"close\" aria-label=\"Close\">✕</button></div>" +
     '<p class="ap"><b>+' + "♥".repeat(m.reward) + "</b> " + (mine ? "Sent to " + esc(partner?.display_name || "your partner") : esc(giver) + " will appreciate this") + "</p>" +
@@ -206,11 +239,14 @@ function drawCard() {
   }
 }
 $("card").addEventListener("click", async (e) => {
+  const pick = e.target.closest("[data-pick]");
+  if (pick) { selId = pick.dataset.pick; selGroup = null; fullId = null; return render(); }
   if (e.target.closest(".note, .place") && selId) { fullId = fullId === selId ? null : selId; return render(); }
   const b = e.target.closest("[data-a]"); if (!b) return;
   const m = missions.find((x) => x.id === selId); if (!m) return;
   const a = b.dataset.a;
-  if (a === "close") { selId = null; fullId = null; return render(); }
+  if (a === "close") { selId = null; selGroup = null; fullId = null; return render(); }
+  if (a === "back") { const g = groups.find((g) => g.items.some((x) => x.id === selId)); selGroup = g ? g.key : null; selId = null; fullId = null; return render(); }
   if (a === "more") { fullId = fullId === m.id ? null : m.id; return render(); }
   b.disabled = true;
   if (a === "accept") await setStatus(m, "active");
