@@ -75,11 +75,13 @@ $("fAuth").addEventListener("submit", async (e) => {
 async function load() {
   if (!session) { me = partner = null; missions = []; return route(); }
   const { data: profiles, error } = await sb.from("profiles").select("*");
-  if (error) { toast("Couldn't reach the server"); return; }
+  if (error) { console.error(error); toast("Server error: " + (error.message || error.code || "unknown")); return; }
   me = profiles.find((p) => p.id === session.user.id) || null;
   partner = profiles.find((p) => p.id === me?.partner_id) || null;
-  const { data: ms } = await sb.from("missions").select("*").order("created_at", { ascending: false }).limit(300);
+  const { data: ms, error: mErr } = await sb.from("missions").select("*").order("created_at", { ascending: false }).limit(300);
+  if (mErr) toast("Server error: " + (mErr.message || mErr.code));
   missions = ms || [];
+  if (!me) { toast("Your profile is missing. Sign out and create the account again."); }
   route();
 }
 function subscribe() {
