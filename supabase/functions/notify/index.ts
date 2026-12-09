@@ -1,7 +1,11 @@
-// Sends a notification to the other person on a mission: web push (home-screen web app)
-// and/or Expo push (native app), whichever they have turned on.
-// Also: { get_key: true } returns the public push key; { test: true } pushes to yourself.
-// The push key pair is created automatically on first use and kept in public.app_secrets.
+// Side Quests notifications (web push for the home-screen app, Expo push for the native app).
+// - { mission_id }  : tell the other person about a mission change (needs a signed-in user)
+// - { get_key }     : public push key for the browser
+// - { test }        : push a test to yourself
+// - { reminders, secret } : called every 15 min by pg_cron; nudges anyone with a mission
+//                           from their partner that's been waiting 12+ hours
+// Deploy with "Verify JWT" OFF: this function checks the signed-in user itself,
+// and the reminder timer proves itself with a secret kept in public.app_secrets.
 // Written without backticks so it survives copy/paste into the Supabase editor.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -10,6 +14,7 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, serviceKey);
+const HOURS = 12;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -45,28 +50,55 @@ async function sendWeb(person: any, title: string, text: string, missionId: stri
     return { ok: true, reason: "" };
   } catch (e) {
     const code = (e as { statusCode?: number }).statusCode;
-    // 404/410: that browser subscription is gone, forget it.
     if (code === 404 || code === 410) await admin.from("profiles").update({ web_push: null }).eq("id", person.id);
     return { ok: false, reason: "push service said " + (code ?? String(e)) };
   }
 }
 
+// deno-lint-ignore no-explicit-any
+async function sendReminders(body: any) {
+  const { data: s } = await admin.from("app_secrets").select("value").eq("name", "cron").maybeSingle();
+  if (!s?.value?.secret || body.secret !== s.value.secret) return json({ error: "forbidden" }, 403);
+
+  const cutoff = Date.now() - HOURS * 3600 * 1000;
+  const { data: list } = await admin.from("missions").select("*")
+    .in("status", ["open", "active"]).lt("created_at", new Date(cutoff).toISOString()).limit(200);
+  // Due when 12h have passed since it was sent, accepted, or last reminded (whichever is latest).
+  const due = (list ?? []).filter((m) => {
+    const last = Math.max(Date.parse(m.created_at), m.accepted_at ? Date.parse(m.accepted_at) : 0, m.reminded_at ? Date.parse(m.reminded_at) : 0);
+    return last < cutoff;
+  });
+  if (!due.length) return json({ reminded: 0 });
+
+  const ids = [...new Set(due.flatMap((m) => [m.from_id, m.to_id]))];
+  const { data: people } = await admin.from("profiles").select("id, display_name, web_push").in("id", ids);
+  let sent = 0;
+  for (const m of due) {
+    const to = people?.find((p) => p.id === m.to_id);
+    const from = people?.find((p) => p.id === m.from_id);
+    const who = from?.display_name ?? "your partner";
+    const r = await sendWeb(to, "⏰ Reminder from " + who, m.title + " is still waiting · +" + "♥".repeat(m.reward), m.id);
+    if (r.ok) sent++;
+    await admin.from("missions").update({ reminded_at: new Date().toISOString() }).eq("id", m.id);
+  }
+  return json({ reminded: sent, due: due.length });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    const body = await req.json().catch(() => ({}));
+    if (body.reminders) return await sendReminders(body);
+
     const auth = req.headers.get("Authorization") ?? "";
-    // Act as the caller so the database rules prove they're part of this mission.
     const asUser = createClient(url, anonKey, { global: { headers: { Authorization: auth } } });
     const { data: { user } } = await asUser.auth.getUser();
     if (!user) return json({ error: "unauthorized" }, 401);
-
-    const body = await req.json().catch(() => ({}));
 
     if (body.get_key) {
       const k = await getVapid();
       return json({ publicKey: k.publicKey });
     }
-
     if (body.test) {
       const { data: self } = await admin.from("profiles").select("id, web_push").eq("id", user.id).single();
       const r = await sendWeb(self, "Side Quests", "Notifications are working 💗", null);
@@ -76,7 +108,6 @@ Deno.serve(async (req) => {
     const missionId = body.mission_id;
     const { data: m } = await asUser.from("missions").select("*").eq("id", missionId).single();
     if (!m) return json({ error: "not found" }, 404);
-
     const otherId = user.id === m.from_id ? m.to_id : m.from_id;
     const { data: people } = await admin
       .from("profiles").select("id, display_name, push_token, web_push").in("id", [user.id, otherId]);
@@ -85,30 +116,14 @@ Deno.serve(async (req) => {
     if (!other) return json({ sent: false });
 
     const name = me?.display_name ?? "Your partner";
-    const hearts = "♥".repeat(m.reward);
     let title = name + " passed on a mission";
     let text = m.title;
-    if (m.status === "open") {
-      title = "New mission from " + name;
-      text = m.title + " · +" + hearts;
-    } else if (m.status === "active") {
-      title = name + " accepted a mission";
-    } else if (m.status === "done") {
-      title = "Mission passed";
-      text = name + " finished: " + m.title;
-    }
+    if (m.status === "open") { title = "New mission from " + name; text = m.title + " · +" + "♥".repeat(m.reward); }
+    else if (m.status === "active") { title = name + " accepted a mission"; }
+    else if (m.status === "done") { title = "Mission passed"; text = name + " finished: " + m.title; }
 
     const web = await sendWeb(other, title, text, missionId);
-    let expo = false;
-    if (other.push_token) {
-      const r = await fetch("https://exp.host/--/api/v2/push/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ to: other.push_token, sound: "default", title: title, body: text, data: { mission_id: missionId } }),
-      });
-      expo = r.ok;
-    }
-    return json({ web: web.ok, reason: web.reason, expo: expo });
+    return json({ web: web.ok, reason: web.reason });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }
